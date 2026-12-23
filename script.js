@@ -1,24 +1,8 @@
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const pointerIsFine = matchMedia('(pointer: fine)').matches;
 const toggle = document.querySelector('.menu-toggle');
 const nav = document.querySelector('.main-nav');
 const navLinks = [...document.querySelectorAll('.nav-link, .sidebar-link')];
 const revealItems = [...document.querySelectorAll('[data-reveal]')];
-
-// Brief first-visit intro. It never blocks the page and is skipped for reduced motion.
-const intro = document.querySelector('.intro-screen');
-try {
-  if (reduceMotion || sessionStorage.getItem('vishnuPortfolioIntroSeen') === 'yes') {
-    document.body.classList.add('intro-skip');
-  } else {
-    sessionStorage.setItem('vishnuPortfolioIntroSeen', 'yes');
-  }
-} catch {
-  if (reduceMotion) document.body.classList.add('intro-skip');
-}
-intro?.addEventListener('animationend', event => {
-  if (event.animationName === 'introExit') intro.classList.add('is-dismissed');
-});
 
 // Keep navigation accessible and make anchor targets visible before scrolling to them.
 function revealTarget(target) {
@@ -144,70 +128,6 @@ projectDialog?.addEventListener('close', () => {
   document.body.classList.remove('project-dialog-open');
   lastProjectTrigger?.focus();
 });
-
-// Cursor and pointer-reactive name are enabled only for mouse/trackpad users.
-const cursor = document.querySelector('.custom-cursor');
-const name = document.querySelector('.name-visual');
-const nameLetters = [];
-if (name && !reduceMotion && pointerIsFine) {
-  const original = name.textContent;
-  name.replaceChildren();
-  Array.from(original).forEach(character => {
-    const letter = document.createElement('span');
-    letter.className = 'name-letter';
-    letter.setAttribute('aria-hidden', 'true');
-    letter.textContent = character === ' ' ? '\u00a0' : character;
-    name.append(letter);
-    nameLetters.push(letter);
-  });
-}
-if (cursor && !reduceMotion && pointerIsFine) {
-  document.body.classList.add('has-custom-cursor');
-  let pointerX = -100;
-  let pointerY = -100;
-  let cursorFrame = 0;
-  const resetLetters = () => nameLetters.forEach(letter => { letter.style.transform = ''; });
-  const updatePointer = () => {
-    cursor.style.left = `${pointerX}px`;
-    cursor.style.top = `${pointerY}px`;
-    cursor.classList.add('is-active');
-    if (name && nameLetters.length) {
-      const bounds = name.getBoundingClientRect();
-      if (pointerX < bounds.left - 30 || pointerX > bounds.right + 30 || pointerY < bounds.top - 30 || pointerY > bounds.bottom + 30) {
-        resetLetters();
-      } else {
-        nameLetters.forEach(letter => {
-          const rect = letter.getBoundingClientRect();
-          const dx = rect.left + rect.width / 2 - pointerX;
-          const dy = rect.top + rect.height / 2 - pointerY;
-          const distance = Math.hypot(dx, dy);
-          const radius = 105;
-          if (distance < radius && distance > 0) {
-            const strength = (radius - distance) / radius;
-            const movement = 12 * strength;
-            letter.style.transform = `translate(${dx / distance * movement}px, ${dy / distance * movement}px)`;
-          } else letter.style.transform = '';
-        });
-      }
-    }
-    cursorFrame = 0;
-  };
-  window.addEventListener('pointermove', event => {
-    if (event.pointerType === 'touch') return;
-    pointerX = event.clientX;
-    pointerY = event.clientY;
-    if (!cursorFrame) cursorFrame = requestAnimationFrame(updatePointer);
-  }, { passive: true });
-  document.addEventListener('pointerover', event => {
-    if (event.target.closest('a,button,[role="button"]')) cursor.classList.add('is-hovering');
-  });
-  document.addEventListener('pointerout', event => {
-    if (event.target.closest('a,button,[role="button"]')) cursor.classList.remove('is-hovering');
-  });
-  document.addEventListener('pointerdown', () => cursor.classList.add('is-down'));
-  document.addEventListener('pointerup', () => cursor.classList.remove('is-down'));
-  document.addEventListener('pointerleave', () => { cursor.classList.remove('is-active'); resetLetters(); });
-}
 
 // Load actual public repository and event data; build DOM safely from API text.
 const githubContent = document.querySelector('#github-live-content');
@@ -398,18 +318,30 @@ function drawNetwork() {
     ctx.fillStyle = `rgba(0,255,170,${stream.alpha})`;
     ctx.fillText(stream.bits, stream.x, stream.y);
   });
+  // Dots lean toward the mouse (offset only, so their drift speed is unchanged).
+  const mouse = window.motionPointer;
+  points.forEach(point => {
+    let pullX = 0, pullY = 0;
+    if (mouse?.active) {
+      const dx = mouse.x - point.x, dy = mouse.y - point.y, gap = Math.hypot(dx, dy);
+      if (gap < 180) { const pull = 0.35 * (1 - gap / 180); pullX = dx * pull; pullY = dy * pull; }
+    }
+    point.ox = (point.ox || 0) + (pullX - (point.ox || 0)) * 0.08;
+    point.oy = (point.oy || 0) + (pullY - (point.oy || 0)) * 0.08;
+  });
   points.forEach((point, index) => {
     point.x += point.vx; point.y += point.vy; point.phase += 0.025;
+    const px = point.x + point.ox, py = point.y + point.oy;
     if (point.x < 0 || point.x > innerWidth) point.vx *= -1;
     if (point.y < 0 || point.y > innerHeight) point.vy *= -1;
     const alpha = 0.36 + (Math.sin(point.phase) + 1) * 0.23;
     ctx.fillStyle = `rgba(0,255,170,${alpha})`; ctx.shadowColor = 'rgba(0,255,170,.65)'; ctx.shadowBlur = 6;
-    ctx.beginPath(); ctx.arc(point.x, point.y, 1.15 + (Math.sin(point.phase) + 1) * 0.35, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+    ctx.beginPath(); ctx.arc(px, py, 1.15 + (Math.sin(point.phase) + 1) * 0.35, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
     for (let other = index + 1; other < points.length; other++) {
-      const next = points[other]; const distance = Math.hypot(point.x - next.x, point.y - next.y);
+      const next = points[other]; const distance = Math.hypot(px - next.x - next.ox, py - next.y - next.oy);
       if (distance < 132) {
         ctx.strokeStyle = `rgba(0,255,170,${0.18 * (1 - distance / 132)})`; ctx.lineWidth = 0.7;
-        ctx.beginPath(); ctx.moveTo(point.x, point.y); ctx.lineTo(next.x, next.y); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(next.x + next.ox, next.y + next.oy); ctx.stroke();
       }
     }
   });
