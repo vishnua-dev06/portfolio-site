@@ -74,3 +74,9 @@ body.has-custom-cursor,body.has-custom-cursor a,body.has-custom-cursor button{cu
 body.project-dialog-open.has-custom-cursor{cursor:auto!important}body.project-dialog-open.has-custom-cursor a,body.project-dialog-open.has-custom-cursor button,body.project-dialog-open.has-custom-cursor [role=button]{cursor:pointer!important}body.project-dialog-open .custom-cursor{opacity:0!important;visibility:hidden!important}
 @media(max-width:680px){.project-dialog{width:calc(100vw - 24px);max-height:90svh}.project-dialog-shell{grid-template-columns:1fr;min-height:0}.project-dialog-art,.project-dialog-art .project-art{min-height:170px;height:170px;border-right:0;border-bottom:1px solid rgba(0,255,170,.16)}.project-dialog-copy{padding:25px 20px 22px}.project-dialog-copy h2{font-size:27px}.project-dialog-close{top:9px;right:9px}.project-dialog-copy>p:not(.copy-label):not(.project-dialog-status){font-size:12px}.about-monogram{font-size:clamp(100px,30vw,142px)}}
 @media(prefers-reduced-motion:reduce){.orbit-chip{animation:none}.project-dialog[open]{animation:none}.project-card::after{transition:none}}
+
+/* Mouse motion (motion.js) */
+.motion-word{display:inline-block;white-space:nowrap}
+.motion-letter{display:inline-block}
+html.motion-on .pointer-glow{display:block}
+.project-card.is-tilting,.skill-card.is-tilting,.journey-card.is-tilting{transition:transform .12s ease-out,border-color .3s,box-shadow .3s!important}
